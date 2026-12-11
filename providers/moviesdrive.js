@@ -1,5 +1,5 @@
 /**
- * moviesdrive - Pixeldrain Only
+ * moviesdrive - HubCloud Pixeldrain Only (Natural Order)
  */
 var __create = Object.create;
 var __defProp = Object.defineProperty;
@@ -189,7 +189,7 @@ function hubCloudExtractor(url, referer) {
         if (link.includes("negn6f") && pxlMatch) {
           link = pxlMatch[1];
         }
-        if (text.includes("pixeldra") || text.includes("pixelserver") || text.includes("pixeldrain") || link.includes("pixeldrain")) {
+        if (text.includes("pixel") || link.includes("pixeldrain") || link.includes("pixeldrop") || (pxlMatch && link === pxlMatch[1])) {
           let pUrl = link;
           if (pUrl.includes("/u/")) {
             const fileId = pUrl.split("/u/")[1].split("?")[0].replace("/", "");
