@@ -1,5 +1,5 @@
 /**
- * moviesdrive - HubCloud Pixeldrain Only (Natural Order)
+ * moviesdrive - Built from src/moviesdrive/ (HubCloud Pixeldrain Prioritized) onlyyyyy
  */
 var __create = Object.create;
 var __defProp = Object.defineProperty;
@@ -102,7 +102,7 @@ function extractMdrive(url) {
   return __async(this, null, function* () {
     if (!url)
       return [];
-    const regex = /hubcloud/i;
+    const regex = /hubcloud|gdflix|gdlink/i;
     if (!url.includes("search-recover.php") && regex.test(url) && (url.includes("/drive/") || url.includes("/file/"))) {
       return [url];
     }
@@ -189,13 +189,74 @@ function hubCloudExtractor(url, referer) {
         if (link.includes("negn6f") && pxlMatch) {
           link = pxlMatch[1];
         }
-        if (text.includes("pixel") || link.includes("pixeldrain") || link.includes("pixeldrop") || (pxlMatch && link === pxlMatch[1])) {
+        if (text.includes("fslv2")) {
+          links.push({ name: "HubCloud - FSLv2", quality, url: link, size });
+        } else if (text.includes("fsl server") || text.includes("fsl") && !text.includes("v2")) {
+          links.push({ name: "HubCloud - FSL Server", quality, url: link, size });
+        } else if (text.includes("download file") || text.includes("instant download") || text.includes("instant") || text.includes("10gbps")) {
+          let streamUrl = link;
+          if (streamUrl.includes("link=")) {
+            streamUrl = streamUrl.split("link=")[1];
+          } else {
+            try {
+              const res = yield fetch(link, {
+                headers: __spreadProps(__spreadValues({}, HEADERS), { Referer: finalUrl }),
+                redirect: "follow"
+              });
+              if (res.url && res.url.startsWith("http")) {
+                streamUrl = res.url;
+                if (streamUrl.includes("link=")) {
+                  streamUrl = streamUrl.split("link=")[1];
+                }
+              }
+            } catch (e) {
+            }
+          }
+          if (streamUrl && streamUrl.startsWith("http")) {
+            links.push({ name: "HubCloud - Instant", quality, url: streamUrl, size });
+          }
+        } else if (text.includes("pixeldra") || text.includes("pixelserver") || text.includes("pixeldrain") || link.includes("pixeldrain")) {
           let pUrl = link;
           if (pUrl.includes("/u/")) {
             const fileId = pUrl.split("/u/")[1].split("?")[0].replace("/", "");
             pUrl = `https://pixeldrain.dev/api/file/${fileId}?download`;
           }
           links.push({ name: "HubCloud - Pixeldrain", quality, url: pUrl, size });
+        } else if (text.includes("buzzserver") || text.includes("buzz server") || text.includes("buzz") || text.includes("fuckingfast")) {
+          try {
+            const dlRes = yield fetch(link, {
+              headers: {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+              }
+            });
+            const dlHtml = yield dlRes.text();
+            const copyMatch = dlHtml.match(/copyDownloadLink\(['"]([^'"]+)['"]\)/);
+            const dlPath = copyMatch ? copyMatch[1].replace(/\\\//g, "/") : null;
+            const base = new URL(link).origin;
+            const dlUrl = dlPath ? dlPath.startsWith("http") ? dlPath : `${base}${dlPath}` : link.endsWith("/download") ? link : `${link}/download`;
+            const resp = yield fetch(dlUrl, {
+              headers: {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+                "Referer": link,
+                "HX-Request": "true"
+              },
+              redirect: "manual"
+            });
+            const dlink = resp.headers.get("hx-redirect") || resp.headers.get("location");
+            if (dlink) {
+              links.push({ name: "HubCloud - BuzzServer", quality, url: dlink, size });
+            }
+          } catch (e) {
+          }
+        } else if (text.includes("s3 server")) {
+          links.push({ name: "HubCloud - S3", quality, url: link, size });
+        } else if (text.includes("mega server")) {
+          links.push({ name: "HubCloud - Mega", quality, url: link, size });
+        } else if (link.includes("r2.dev")) {
+          links.push({ name: "Direct R2", quality, url: link, size });
+        } else if (link.includes("workers.dev")) {
+          links.push({ name: "ZipDisk Server", quality, url: link, size });
         }
       }
       return links;
@@ -210,6 +271,8 @@ function loadExtractor(url, referer) {
       const hostname = new URL(url).hostname;
       if (hostname.includes("hubcloud"))
         return yield hubCloudExtractor(url, referer);
+      if (hostname.includes("gdflix") || hostname.includes("gdlink"))
+        return [{ name: "GDFlix", quality: 1080, url }];
       return [];
     } catch (e) {
       return [];
@@ -357,7 +420,9 @@ function getStreams(tmdbId, mediaType, seasonNum = 1, episodeNum = 1) {
           }
         }
       }
-      return allStreams;
+      const pixeldrainStreams = allStreams.filter((s) => s.name === "HubCloud - Pixeldrain");
+      const otherStreams = allStreams.filter((s) => s.name !== "HubCloud - Pixeldrain");
+      return [...pixeldrainStreams, ...otherStreams];
     } catch (e) {
       console.error("[MoviesDrive] Error:", e.message);
       return [];
